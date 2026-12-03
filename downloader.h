@@ -35,4 +35,5 @@ private:
     QNetworkAccessManager m_manager;
     QNetworkReply *m_reply = nullptr;
     std::unique_ptr<QSaveFile> m_output;
+    qint64 m_bytesWritten = 0;
 };

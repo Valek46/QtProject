@@ -2,6 +2,7 @@
 
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QVariant>
 
 #include <utility>
 
@@ -28,11 +29,16 @@ void Downloader::start(const QUrl &url, const QString &path)
     }
 
     m_output = std::move(output);
+    m_bytesWritten = 0;
     m_reply = m_manager.get(QNetworkRequest(url));
-    connect(m_reply, &QNetworkReply::downloadProgress, this, &Downloader::progress);
     connect(m_reply, &QIODevice::readyRead, this, [this] {
-        if (!writeAvailable())
+        if (!writeAvailable()) {
             fail(m_output->errorString());
+            return;
+        }
+        bool hasLength = false;
+        const auto total = m_reply->header(QNetworkRequest::ContentLengthHeader).toLongLong(&hasLength);
+        emit progress(m_bytesWritten, hasLength ? total : -1);
     });
     connect(m_reply, &QNetworkReply::finished, this, &Downloader::finish);
 }
@@ -48,7 +54,10 @@ void Downloader::cancel()
 bool Downloader::writeAvailable()
 {
     const QByteArray data = m_reply->readAll();
-    return data.isEmpty() || m_output->write(data) == data.size();
+    if (!data.isEmpty() && m_output->write(data) != data.size())
+        return false;
+    m_bytesWritten += data.size();
+    return true;
 }
 
 void Downloader::finish()

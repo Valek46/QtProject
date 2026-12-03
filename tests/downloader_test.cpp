@@ -109,13 +109,13 @@ void DownloaderTest::savesAfterCompleteDownload()
     const QByteArray remaining = QByteArray::fromHex("feffff00");
 
     downloader.start(server.url(), path);
-    QTRY_VERIFY(server.hasRequest());
+    QTRY_VERIFY_WITH_TIMEOUT(server.hasRequest(), 2000);
     server.startResponse(fragment.size() + remaining.size(), fragment);
-    QTRY_VERIFY(!progress.isEmpty() && progress.last().at(0).toLongLong() >= fragment.size());
+    QTRY_VERIFY_WITH_TIMEOUT(!progress.isEmpty() && progress.last().at(0).toLongLong() >= fragment.size(), 2000);
     QCOMPARE(readFile(path), initialContents);
 
     server.finishResponse(remaining);
-    QTRY_COMPARE(succeeded.count(), 1);
+    QTRY_COMPARE_WITH_TIMEOUT(succeeded.count(), 1, 2000);
     QCOMPARE(succeeded.first().at(0).toString(), path);
     QVERIFY(failed.isEmpty());
     QVERIFY(!downloader.isActive());
@@ -163,17 +163,17 @@ void DownloaderTest::verifyInterruptedTransfer(bool existingFile, bool cancel)
     QSignalSpy canceled(&downloader, &Downloader::canceled);
 
     downloader.start(server.url(), path);
-    QTRY_VERIFY(server.hasRequest());
+    QTRY_VERIFY_WITH_TIMEOUT(server.hasRequest(), 2000);
     server.startResponse(fragment.size() * 2, fragment);
-    QTRY_VERIFY(!progress.isEmpty() && progress.last().at(0).toLongLong() >= fragment.size());
+    QTRY_VERIFY_WITH_TIMEOUT(!progress.isEmpty() && progress.last().at(0).toLongLong() >= fragment.size(), 2000);
 
     if (cancel) {
         downloader.cancel();
-        QTRY_COMPARE(canceled.count(), 1);
+        QTRY_COMPARE_WITH_TIMEOUT(canceled.count(), 1, 2000);
         QVERIFY(failed.isEmpty());
     } else {
         server.disconnectEarly();
-        QTRY_COMPARE(failed.count(), 1);
+        QTRY_COMPARE_WITH_TIMEOUT(failed.count(), 1, 2000);
         QVERIFY(canceled.isEmpty());
     }
 
