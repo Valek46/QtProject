@@ -1,4 +1,4 @@
-#include "MainWindow.h"
+#include "mainwindow.h"
 
 #include <QPushButton>
 #include <QLabel>
@@ -23,6 +23,7 @@ MainWindow::MainWindow(QWidget *parent)
 
     m_progress->setRange(0, 100);
     m_progress->setValue(0);
+    m_cancelButton->setEnabled(false);
 
     auto *urlLabel = new QLabel("Введите URL:", this);
 
@@ -48,7 +49,20 @@ MainWindow::MainWindow(QWidget *parent)
             this, &MainWindow::onDownloadClicked);
 
     connect(m_cancelButton, &QPushButton::clicked,
-            this, &MainWindow::onCancelClicked);
+            &m_downloader, &Downloader::cancel);
+    connect(&m_downloader, &Downloader::progress, this, &MainWindow::onDownloadProgress);
+    connect(&m_downloader, &Downloader::succeeded, this, [this](const QString &path) {
+        resetDownloadControls();
+        m_statusLabel->setText("Загрузка завершена: " + path);
+    });
+    connect(&m_downloader, &Downloader::failed, this, [this](const QString &message) {
+        resetDownloadControls();
+        m_statusLabel->setText("Ошибка загрузки: " + message);
+    });
+    connect(&m_downloader, &Downloader::canceled, this, [this] {
+        resetDownloadControls();
+        m_statusLabel->setText("Загрузка отменена.");
+    });
 }
 
 void MainWindow::onDownloadClicked()
@@ -60,7 +74,7 @@ void MainWindow::onDownloadClicked()
         return;
     }
 
-    if (m_reply) {
+    if (m_downloader.isActive()) {
         m_statusLabel->setText("Загрузка уже выполняется...");
         return;
     }
@@ -86,24 +100,12 @@ void MainWindow::onDownloadClicked()
         return;
     }
 
-    m_outputFile.setFileName(savePath);
-    if (!m_outputFile.open(QIODevice::WriteOnly)) {
-        m_statusLabel->setText("Не удалось открыть файл для записи: " + savePath);
-        return;
-    }
-
     m_statusLabel->setText("Подключаемся к: " + url.toString());
+    m_progress->setRange(0, 100);
     m_progress->setValue(0);
-
-    QNetworkRequest request(url);
-    m_reply = m_networkManager.get(request);
-
-    connect(m_reply, &QNetworkReply::downloadProgress,
-            this, &MainWindow::onDownloadProgress);
-    connect(m_reply, &QIODevice::readyRead,
-            this, &MainWindow::onDownloadReadyRead);
-    connect(m_reply, &QNetworkReply::finished,
-            this, &MainWindow::onDownloadFinished);
+    m_downloadButton->setEnabled(false);
+    m_cancelButton->setEnabled(true);
+    m_downloader.start(url, savePath);
 }
 
 void MainWindow::onDownloadProgress(qint64 bytesReceived, qint64 bytesTotal)
@@ -124,42 +126,10 @@ void MainWindow::onDownloadProgress(qint64 bytesReceived, qint64 bytesTotal)
         );
 }
 
-void MainWindow::onDownloadReadyRead()
+void MainWindow::resetDownloadControls()
 {
-    if (!m_reply)
-        return;
-
-    m_outputFile.write(m_reply->readAll());
-}
-
-void MainWindow::onDownloadFinished()
-{
-    if (!m_reply)
-        return;
-
-    m_outputFile.close();
-
-    if (m_reply->error() == QNetworkReply::NoError) {
-        m_statusLabel->setText("Загрузка завершена: " + m_outputFile.fileName());
-    } else if (m_reply->error() == QNetworkReply::OperationCanceledError) {
-        m_statusLabel->setText("Загрузка отменена.");
-    } else {
-        m_statusLabel->setText("Ошибка: " + m_reply->errorString());
-    }
-
-    m_reply->deleteLater();
-    m_reply = nullptr;
-
+    m_downloadButton->setEnabled(true);
+    m_cancelButton->setEnabled(false);
+    m_progress->setRange(0, 100);
     m_progress->setValue(0);
-}
-
-void MainWindow::onCancelClicked()
-{
-    if (!m_reply) {
-        m_statusLabel->setText("Нет активной загрузки.");
-        return;
-    }
-
-    m_statusLabel->setText("Отмена загрузки...");
-    m_reply->abort();
 }

@@ -1,10 +1,8 @@
 #pragma once
 
 #include <QMainWindow>
-#include <QNetworkAccessManager>
-#include <QNetworkReply>
-#include <QFile>
-#include <QSslError>
+
+#include "downloader.h"
 
 class QPushButton;
 class QLabel;
@@ -25,14 +23,11 @@ private:
     QProgressBar *m_progress;
     QLabel       *m_statusLabel;
 
-    QNetworkAccessManager m_networkManager;
-    QNetworkReply        *m_reply = nullptr;
-    QFile                 m_outputFile;
+    Downloader m_downloader;
+
+    void resetDownloadControls();
 
 private slots:
     void onDownloadClicked();
     void onDownloadProgress(qint64 received, qint64 total);
-    void onDownloadReadyRead();
-    void onDownloadFinished();
-    void onCancelClicked();
 };
